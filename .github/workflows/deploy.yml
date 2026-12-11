@@ -1,0 +1,50 @@
+name: Deploy
+on:
+  workflow_run:
+    workflows: ["Publish"]
+    types: [completed]
+  workflow_dispatch:            
+    inputs:
+      version:
+        description: "Version à redéployer"
+        required: true
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    env:
+      HOST: ${{ vars.MASTER_HOST }}
+      VERSION: ${{ inputs.version || github.event.workflow_run.head_branch }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configurer SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_ed25519
+          echo "${{ secrets.SSH_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_ed25519
+
+      - name: Préparer la release (secret versionné + compose)
+        env:
+          ENV_FILE_CONTENT: ${{ secrets.ENV_FILE_CONTENT }}
+        run: |
+          SECRET="app_env_${VERSION}"
+          ssh deploy@$HOST "docker secret inspect $SECRET >/dev/null 2>&1" \
+            || printf '%s' "$ENV_FILE_CONTENT" | ssh deploy@$HOST "docker secret create $SECRET -"
+          scp compose.yml deploy@$HOST:~/compose.yml
+
+      - name: Déployer
+        run: |
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}:${VERSION}"
+          ssh deploy@$HOST "IMAGE='$IMAGE' VERSION='$VERSION' APP_ENV_SECRET='app_env_${VERSION}' \
+            docker stack deploy --with-registry-auth -c compose.yml my-app"
+
+      - name: Vérifier que l'application répond
+        run: |
+          for i in $(seq 1 20); do
+            curl -fs http://$HOST/health | grep -q "$VERSION" && echo "OK $VERSION" && exit 0
+            sleep 6
+          done
+          echo "L'application ne répond pas" && exit 1
