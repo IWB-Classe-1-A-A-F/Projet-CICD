@@ -3,7 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
-  workflow_call:        # ← permet à publish.yml de réutiliser ce workflow
+  workflow_call:        
 
 jobs:
   test:
@@ -17,7 +17,7 @@ jobs:
       - run: npm test
 
   build:
-    needs: test          # si les tests échouent, pas de build
+    needs: test         
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6

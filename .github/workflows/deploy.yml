@@ -17,7 +17,7 @@ jobs:
       HOST: ${{ vars.MASTER_HOST }}
       VERSION: ${{ inputs.version || github.event.workflow_run.head_branch }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Configurer SSH
         run: |
