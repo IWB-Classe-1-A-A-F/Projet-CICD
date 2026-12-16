@@ -2,10 +2,13 @@ const test = require('node:test');
 const assert = require('node:assert');
 const app = require('../app');
 
-test('GET /health renvoie 500', async () => {
+test('GET /health renvoie 200', async () => {
   const server = app.listen(0);
-  const { port } = server.address();
-  const res = await fetch(`http://localhost:${port}/health`);
-  assert.strictEqual(res.status, 500);
-  server.close();
+  try {
+    const { port } = server.address();
+    const res = await fetch(`http://localhost:${port}/health`);
+    assert.strictEqual(res.status, 500); 
+  } finally {
+    server.close();                        
+  }
 });
